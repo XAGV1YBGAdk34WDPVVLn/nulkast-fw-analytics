@@ -1,0 +1,6 @@
+# Live data, Parquet archives, and local overrides (never commit)
+data/
+.env
+__pycache__/
+*.pyc
+.DS_Store

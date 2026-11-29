@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Beaconing &amp; DGA — NulKast-FW Analytics</title>
+  <script>(function(){try{var t=localStorage.getItem('nulkast-theme')||'dark';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+  <nav id="nav" class="nav"></nav>
+  <main class="main">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Enriched Periodic Beaconing Detector (Click Any Column to Sort)</h2>
+        <span class="muted">Low jitter (CV &lt; 0.45) regular callbacks</span>
+      </div>
+      <div class="toolbar">
+        <input id="beacons-q" type="search" placeholder="Filter IP, country, org, app, reverse DNS, port..." />
+      </div>
+      <div class="table-wrap"><table id="tbl-beacons"></table></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>High-Entropy / DGA Domain Scanner (Click Any Column to Sort)</h2>
+        <span class="muted">Shannon entropy &ge; 3.6 on long labels</span>
+      </div>
+      <div class="toolbar">
+        <input id="dga-q" type="search" placeholder="Filter domain or status..." />
+      </div>
+      <div class="table-wrap"><table id="tbl-dga"></table></div>
+    </section>
+  </main>
+  <script type="module" src="/static/js/beacons.js"></script>
+</body>
+</html>

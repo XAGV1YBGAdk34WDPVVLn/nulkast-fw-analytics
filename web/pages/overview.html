@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Analytics Overview — NulKast-FW</title>
+  <script>(function(){try{var t=localStorage.getItem('nulkast-theme')||'dark';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+  <nav id="nav" class="nav"></nav>
+  <main class="main">
+    <section class="stats-grid">
+      <div class="stat-card"><span class="muted">Archived Flows</span><span id="k-flows" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Archived DNS Queries</span><span id="k-dns" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Trackers Sinkholed</span><span id="k-sink" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Enriched Remote IPs</span><span id="k-enr" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Total Upload (Tx)</span><span id="k-tx" class="val">0 B</span></div>
+      <div class="stat-card"><span class="muted">Total Download (Rx)</span><span id="k-rx" class="val">0 B</span></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>24-Hour Activity Heatmap (Your Local Time)</h2>
+          <div class="muted" style="margin-top:2px;">Each box is 1 hour of the day. Brighter = heavier traffic. Overnight sleep hours (12a–5a) are outlined so unexpected late-night uploads stand out.</div>
+        </div>
+        <span class="muted">Low ░ ▒ ▓ █ High</span>
+      </div>
+      <div id="heatmap" class="heatmap"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Traffic by Country (Enriched)</h2>
+        <a href="/talkers" class="btn">Explore All Talkers →</a>
+      </div>
+      <div class="table-wrap"><table id="tbl-countries"></table></div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head"><h2>Tracker Hall of Shame (Most Sinkholed)</h2></div>
+        <div class="table-wrap"><table id="tbl-hall"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Vendor DNS Breakdown</h2></div>
+        <div class="table-wrap"><table id="tbl-vendors"></table></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/static/js/overview.js"></script>
+</body>
+</html>

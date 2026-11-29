@@ -1,0 +1,9 @@
+{
+  "known_ips": {
+    "203.0.113.10": "Example WireGuard VPN Tunnel",
+    "198.51.100.20": "Example Smart Camera"
+  },
+  "port_labels": {
+    "8444": "Example Corporate VPN"
+  }
+}

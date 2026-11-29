@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Deep Audit &amp; Investigate — NulKast-FW Analytics</title>
+  <script>(function(){try{var t=localStorage.getItem('nulkast-theme')||'dark';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+  <nav id="nav" class="nav"></nav>
+  <main class="main">
+    <section class="stats-grid">
+      <div class="stat-card"><span class="muted">Non-US/CA Peers</span><span id="s-foreign" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">High-Upload Ratio</span><span id="s-up" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Rare-Port Peers</span><span id="s-rare" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Overnight (12a–5a)</span><span id="s-night" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Suspicious TLDs</span><span id="s-tld" class="val">0</span></div>
+      <div class="stat-card"><span class="muted">Filtered High-Entropy</span><span id="s-ent" class="val">0</span></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>IP Cross-Table Investigator (Flows + Enrichment + ±3s Correlated DNS + Alerts)</h2>
+        <span class="muted">Click any IP below or enter one to correlate</span>
+      </div>
+      <form id="form-inv" class="toolbar">
+        <input id="inv-ip" type="search" placeholder="Enter remote IP to investigate (e.g. 198.51.100.10 or 203.0.113.55)..." required />
+        <button type="submit" class="btn btn-ok">Investigate IP</button>
+      </form>
+      <div id="inv-result" style="display:none;padding:14px;">
+        <div id="inv-meta" style="margin-bottom:12px;"></div>
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-head"><h2>Sessions &amp; Ports (Deduplicated)</h2></div>
+            <div class="table-wrap"><table id="tbl-inv-ports"></table></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Correlated DNS (±3s Before Flow)</h2></div>
+            <div class="table-wrap"><table id="tbl-inv-dns"></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head"><h2>Foreign (Non-US/CA) Peers</h2></div>
+        <div class="table-wrap"><table id="tbl-foreign"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>High-Upload Ratio (Tx &gt; 2.5× Rx)</h2></div>
+        <div class="table-wrap"><table id="tbl-up"></table></div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head"><h2>Rare / Non-Standard Ports</h2></div>
+        <div class="table-wrap"><table id="tbl-rare"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Overnight Activity (12 AM – 5 AM Local)</h2></div>
+        <div class="table-wrap"><table id="tbl-night"></table></div>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head"><h2>Suspicious / Rare TLDs</h2></div>
+        <div class="table-wrap"><table id="tbl-tld"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>High-Entropy Domains (Cloud CDNs Filtered)</h2></div>
+        <div class="table-wrap"><table id="tbl-ent"></table></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/static/js/investigate.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+services:
+  analytics:
+    build: .
+    container_name: nulkast-fw-analytics
+    ports:
+      - "8290:8290"
+    environment:
+      - DATA_DIR=/data
+      - NULKAST_FW_API=http://10.100.0.1:8265
+      - PORT=8290
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.200.90.0/24
