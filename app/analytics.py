@@ -38,8 +38,25 @@ def _devices_parquet() -> str | None:
     return str(p) if p.exists() else None
 
 
+def _flow_deltas_sql(flows_pq: str) -> str:
+    """Convert periodic cumulative conntrack flow snapshots into exact per-snapshot byte deltas
+    and unique flow starts, preventing multi-snapshot over-counting while handling port reuse."""
+    return f"""
+    SELECT ts, proto, src_ip, src_port, dst_ip, dst_port,
+           CASE WHEN prev_tx IS NULL OR bytes_orig < prev_tx THEN 1 ELSE 0 END AS is_new_flow,
+           CASE WHEN prev_tx IS NULL OR bytes_orig < prev_tx THEN bytes_orig ELSE bytes_orig - prev_tx END AS d_tx,
+           CASE WHEN prev_rx IS NULL OR bytes_reply < prev_rx THEN bytes_reply ELSE bytes_reply - prev_rx END AS d_rx
+    FROM (
+        SELECT ts, id, proto, src_ip, src_port, dst_ip, dst_port, bytes_orig, bytes_reply,
+               LAG(bytes_orig) OVER (PARTITION BY proto, src_ip, src_port, dst_ip, dst_port ORDER BY ts, id) AS prev_tx,
+               LAG(bytes_reply) OVER (PARTITION BY proto, src_ip, src_port, dst_ip, dst_port ORDER BY ts, id) AS prev_rx
+        FROM read_parquet('{flows_pq}')
+    )
+    """
+
+
 def run_devices_analytics(limit: int = 100) -> dict:
-    """Per-device traffic & DNS breakdown by joining devices.parquet with flows/dns Parquet lake."""
+    """Per-device traffic & DNS breakdown by joining devices.parquet with deduplicated flows/dns Parquet lake."""
     con = duckdb.connect()
     dev_pq = _devices_parquet()
     flows_pq = _has_parquet("flows")
@@ -49,9 +66,9 @@ def run_devices_analytics(limit: int = 100) -> dict:
         return {"devices": [], "count": 0}
 
     flow_cte = (
-        f"SELECT src_ip AS ip, COUNT(*) AS flow_count, COUNT(DISTINCT dst_ip) AS unique_peers, "
-        f"COALESCE(SUM(bytes_orig), 0) AS flow_tx, COALESCE(SUM(bytes_reply), 0) AS flow_rx "
-        f"FROM read_parquet('{flows_pq}') GROUP BY 1"
+        f"SELECT src_ip AS ip, SUM(is_new_flow) AS flow_count, COUNT(DISTINCT dst_ip) AS unique_peers, "
+        f"COALESCE(SUM(d_tx), 0) AS flow_tx, COALESCE(SUM(d_rx), 0) AS flow_rx "
+        f"FROM ({_flow_deltas_sql(flows_pq)}) GROUP BY 1"
         if flows_pq
         else "SELECT '' AS ip, 0 AS flow_count, 0 AS unique_peers, 0 AS flow_tx, 0 AS flow_rx WHERE 1=0"
     )
@@ -139,14 +156,15 @@ def run_talkers(limit: int = 250) -> dict:
         con.close()
         return {"talkers": [], "enriched_ips": 0}
 
+    deltas = _flow_deltas_sql(flows_pq)
     if enrich_pq:
         sql = f"""
         WITH agg AS (
             SELECT dst_ip, dst_port, proto,
-                   COUNT(*) AS flows,
-                   COALESCE(SUM(bytes_orig), 0) AS tx,
-                   COALESCE(SUM(bytes_reply), 0) AS rx
-            FROM read_parquet('{flows_pq}')
+                   SUM(is_new_flow) AS flows,
+                   COALESCE(SUM(d_tx), 0) AS tx,
+                   COALESCE(SUM(d_rx), 0) AS rx
+            FROM ({deltas})
             GROUP BY 1, 2, 3
         )
         SELECT a.dst_ip, a.dst_port, a.proto, a.flows, a.tx, a.rx,
@@ -170,9 +188,9 @@ def run_talkers(limit: int = 250) -> dict:
             (*r, "", "", "", "", "", "", False, False)
             for r in con.execute(
                 f"""
-                SELECT dst_ip, dst_port, proto, COUNT(*) AS flows,
-                       COALESCE(SUM(bytes_orig), 0) AS tx, COALESCE(SUM(bytes_reply), 0) AS rx
-                FROM read_parquet('{flows_pq}')
+                SELECT dst_ip, dst_port, proto, SUM(is_new_flow) AS flows,
+                       COALESCE(SUM(d_tx), 0) AS tx, COALESCE(SUM(d_rx), 0) AS rx
+                FROM ({deltas})
                 GROUP BY 1, 2, 3
                 ORDER BY (tx + rx) DESC
                 LIMIT {int(limit)}
@@ -227,16 +245,17 @@ def run_overview() -> dict:
     country_breakdown = []
 
     if flows_pq:
+        deltas = _flow_deltas_sql(flows_pq)
         r = con.execute(
-            f"SELECT COUNT(*), COALESCE(SUM(bytes_orig),0), COALESCE(SUM(bytes_reply),0) FROM read_parquet('{flows_pq}')"
+            f"SELECT COALESCE(SUM(is_new_flow),0), COALESCE(SUM(d_tx),0), COALESCE(SUM(d_rx),0) FROM ({deltas})"
         ).fetchone()
         kpis["flows_total"], kpis["bytes_tx"], kpis["bytes_rx"] = int(r[0]), int(r[1]), int(r[2])
 
         for h, cnt, tx, rx in con.execute(
             f"""
             SELECT EXTRACT(HOUR FROM to_timestamp(ts))::INT AS hr,
-                   COUNT(*), COALESCE(SUM(bytes_orig),0), COALESCE(SUM(bytes_reply),0)
-            FROM read_parquet('{flows_pq}')
+                   COALESCE(SUM(is_new_flow),0), COALESCE(SUM(d_tx),0), COALESCE(SUM(d_rx),0)
+            FROM ({deltas})
             GROUP BY 1 ORDER BY 1
             """
         ).fetchall():
@@ -251,10 +270,10 @@ def run_overview() -> dict:
                 f"""
                 SELECT COALESCE(NULLIF(e.country, ''), 'Unknown') AS cc,
                        COUNT(DISTINCT f.dst_ip) AS ips,
-                       COUNT(*) AS flows,
-                       COALESCE(SUM(f.bytes_orig), 0) AS tx,
-                       COALESCE(SUM(f.bytes_reply), 0) AS rx
-                FROM read_parquet('{flows_pq}') f
+                       COALESCE(SUM(f.is_new_flow), 0) AS flows,
+                       COALESCE(SUM(f.d_tx), 0) AS tx,
+                       COALESCE(SUM(f.d_rx), 0) AS rx
+                FROM ({deltas}) f
                 LEFT JOIN read_parquet('{enrich_pq}') e ON f.dst_ip = e.ip
                 GROUP BY 1
                 ORDER BY (tx + rx) DESC
