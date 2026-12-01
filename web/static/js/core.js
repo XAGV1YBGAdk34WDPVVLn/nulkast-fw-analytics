@@ -26,6 +26,7 @@ export function initShell(active, onReload) {
     </div>`;
   $('nav').innerHTML = `
     <a href="/" class="${active==='overview'?'active':''}">Overview &amp; Heatmap</a>
+    <a href="/devices" class="${active==='devices'?'active':''}">Devices</a>
     <a href="/talkers" class="${active==='talkers'?'active':''}">Enriched Talkers</a>
     <a href="/beacons" class="${active==='beacons'?'active':''}">Beaconing &amp; DGA</a>
     <a href="/investigate" class="${active==='investigate'?'active':''}">Deep Audit &amp; Investigate</a>

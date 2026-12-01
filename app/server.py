@@ -108,6 +108,7 @@ def make_app() -> tornado.web.Application:
     return tornado.web.Application(
         [
             (r"/", PageHandler, {"filename": "overview.html"}),
+            (r"/devices", PageHandler, {"filename": "devices.html"}),
             (r"/talkers", PageHandler, {"filename": "talkers.html"}),
             (r"/beacons", PageHandler, {"filename": "beacons.html"}),
             (r"/investigate", PageHandler, {"filename": "investigate.html"}),
@@ -129,6 +130,24 @@ def main():
     app = make_app()
     app.listen(PORT, address="0.0.0.0")
     print(f"NulKast-FW Analytics listening on http://0.0.0.0:{PORT}", flush=True)
+
+    sync_interval_secs = int(os.environ.get("SYNC_INTERVAL_SECS", "1800"))
+    if sync_interval_secs >= 60:
+        async def _auto_sync():
+            try:
+                pulled = await asyncio.to_thread(pull_from_firewall)
+                await asyncio.to_thread(compact_raw_to_parquet)
+                await asyncio.to_thread(enrich_missing_ips, 100)
+                print(f"[auto-sync] pulled={pulled}", flush=True)
+            except Exception as e:
+                print(f"[auto-sync] skipped: {e}", flush=True)
+
+        cb = tornado.ioloop.PeriodicCallback(
+            lambda: asyncio.ensure_future(_auto_sync()),
+            sync_interval_secs * 1000,
+        )
+        cb.start()
+
     tornado.ioloop.IOLoop.current().start()
 
 

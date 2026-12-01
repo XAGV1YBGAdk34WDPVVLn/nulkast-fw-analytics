@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Devices — NulKast-FW Analytics</title>
+  <script>(function(){try{var t=localStorage.getItem('nulkast-theme')||'dark';document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <header id="topbar" class="topbar"></header>
+  <nav id="nav" class="nav"></nav>
+  <main class="main">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Historical Per-Device Analytics (Click Any Column to Sort)</h2>
+        <span id="devices-meta" class="muted">loading…</span>
+      </div>
+      <div class="toolbar">
+        <input id="devices-q" type="search" placeholder="Filter by device name, IP, MAC, category (iot/media/computer), vendor, Wi-Fi band..." />
+      </div>
+      <div class="table-wrap" style="max-height:700px;"><table id="tbl-devices"></table></div>
+    </section>
+  </main>
+  <script type="module" src="/static/js/devices.js"></script>
+</body>
+</html>

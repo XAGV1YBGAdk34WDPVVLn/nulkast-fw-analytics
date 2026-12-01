@@ -111,6 +111,7 @@ def compact_raw_to_parquet() -> dict:
             summary[tbl] = 0
             continue
         total_rows = 0
+        today_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
         for day_dir in sorted(p for p in tbl_raw.iterdir() if p.is_dir()):
             files = sorted(day_dir.glob("*.jsonl.gz"))
             if not files:
@@ -130,6 +131,17 @@ def compact_raw_to_parquet() -> dict:
             os.replace(tmp_pq, out_pq)
             cnt = con.execute(f"SELECT COUNT(*) FROM read_parquet('{out_pq}')").fetchone()[0]
             total_rows += cnt
+            # Prune prior-day raw JSONL once verified in compacted Parquet
+            if day_dir.name < today_str and cnt > 0:
+                for f in files:
+                    try:
+                        f.unlink()
+                    except OSError:
+                        pass
+                try:
+                    day_dir.rmdir()
+                except OSError:
+                    pass
         summary[tbl] = total_rows
     con.close()
     return summary
