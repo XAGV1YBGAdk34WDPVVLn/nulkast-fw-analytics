@@ -33,6 +33,87 @@ def _enrich_parquet() -> str | None:
     return str(p) if p.exists() else None
 
 
+def _devices_parquet() -> str | None:
+    p = PARQUET_DIR / "devices.parquet"
+    return str(p) if p.exists() else None
+
+
+def run_devices_analytics(limit: int = 100) -> dict:
+    """Per-device traffic & DNS breakdown by joining devices.parquet with flows/dns Parquet lake."""
+    con = duckdb.connect()
+    dev_pq = _devices_parquet()
+    flows_pq = _has_parquet("flows")
+    dns_pq = _has_parquet("dns")
+    if not dev_pq:
+        con.close()
+        return {"devices": [], "count": 0}
+
+    flow_cte = (
+        f"SELECT src_ip AS ip, COUNT(*) AS flow_count, COUNT(DISTINCT dst_ip) AS unique_peers, "
+        f"COALESCE(SUM(bytes_orig), 0) AS flow_tx, COALESCE(SUM(bytes_reply), 0) AS flow_rx "
+        f"FROM read_parquet('{flows_pq}') GROUP BY 1"
+        if flows_pq
+        else "SELECT '' AS ip, 0 AS flow_count, 0 AS unique_peers, 0 AS flow_tx, 0 AS flow_rx WHERE 1=0"
+    )
+    dns_cte = (
+        f"SELECT client_ip AS ip, COUNT(*) AS dns_queries, "
+        f"SUM(CASE WHEN action = 'sinkholed' OR action = 'blocked' THEN 1 ELSE 0 END) AS dns_blocked "
+        f"FROM read_parquet('{dns_pq}') GROUP BY 1"
+        if dns_pq
+        else "SELECT '' AS ip, 0 AS dns_queries, 0 AS dns_blocked WHERE 1=0"
+    )
+
+    sql = f"""
+    WITH f AS ({flow_cte}),
+         q AS ({dns_cte})
+    SELECT d.ip, d.mac,
+           COALESCE(NULLIF(d.alias, ''), NULLIF(d.hostname, ''), d.ip) AS display_name,
+           COALESCE(d.hostname, '') AS hostname,
+           COALESCE(d.alias, '') AS alias,
+           COALESCE(d.category, 'other') AS category,
+           COALESCE(d.vendor, '') AS vendor,
+           COALESCE(d.connection, '') AS connection,
+           d.signal_dbm,
+           COALESCE(f.flow_count, 0) AS flow_count,
+           COALESCE(f.unique_peers, 0) AS unique_peers,
+           COALESCE(f.flow_tx, 0) AS flow_tx,
+           COALESCE(f.flow_rx, 0) AS flow_rx,
+           COALESCE(q.dns_queries, 0) AS dns_queries,
+           COALESCE(q.dns_blocked, 0) AS dns_blocked
+    FROM read_parquet('{dev_pq}') d
+    LEFT JOIN f ON d.ip = f.ip
+    LEFT JOIN q ON d.ip = q.ip
+    ORDER BY (COALESCE(f.flow_tx, 0) + COALESCE(f.flow_rx, 0)) DESC, COALESCE(q.dns_queries, 0) DESC
+    LIMIT {int(limit)}
+    """
+    rows = con.execute(sql).fetchall()
+    con.close()
+    out = []
+    for (
+        ip, mac, display_name, hostname, alias, category, vendor, connection,
+        signal_dbm, flow_count, unique_peers, flow_tx, flow_rx, dns_queries, dns_blocked,
+    ) in rows:
+        out.append({
+            "ip": ip,
+            "mac": mac,
+            "display_name": display_name,
+            "hostname": hostname,
+            "alias": alias,
+            "category": category,
+            "vendor": vendor,
+            "connection": connection,
+            "signal_dbm": int(signal_dbm) if signal_dbm is not None else None,
+            "flow_count": int(flow_count),
+            "unique_peers": int(unique_peers),
+            "bytes_tx": int(flow_tx),
+            "bytes_rx": int(flow_rx),
+            "bytes_total": int(flow_tx) + int(flow_rx),
+            "dns_queries": int(dns_queries),
+            "dns_blocked": int(dns_blocked),
+        })
+    return {"devices": out, "count": len(out)}
+
+
 def _vendor_case_sql(col: str) -> str:
     return f"""
     CASE

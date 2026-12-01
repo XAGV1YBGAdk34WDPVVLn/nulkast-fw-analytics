@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import tornado.ioloop
 import tornado.web
-from app.analytics import run_beacons_and_dga, run_overview, run_talkers
+from app.analytics import run_beacons_and_dga, run_devices_analytics, run_overview, run_talkers
 from app.enrich import enrich_missing_ips
 from app.investigate import investigate_ip, run_deep_audit
 from app.sync import compact_raw_to_parquet, pull_from_firewall
@@ -46,6 +46,14 @@ class TalkersApiHandler(JsonHandler):
 class BeaconsApiHandler(JsonHandler):
     async def get(self):
         data = await asyncio.to_thread(run_beacons_and_dga)
+        self.write_json(data)
+
+
+class DevicesApiHandler(JsonHandler):
+    async def get(self):
+        limit = int(self.get_argument("limit", "100"))
+        limit = max(1, min(limit, 500))
+        data = await asyncio.to_thread(run_devices_analytics, limit)
         self.write_json(data)
 
 
@@ -107,6 +115,7 @@ def make_app() -> tornado.web.Application:
             (r"/api/v1/overview", OverviewApiHandler),
             (r"/api/v1/talkers", TalkersApiHandler),
             (r"/api/v1/beacons", BeaconsApiHandler),
+            (r"/api/v1/devices", DevicesApiHandler),
             (r"/api/v1/investigate", InvestigateApiHandler),
             (r"/api/v1/investigate/ip", InvestigateIpApiHandler),
             (r"/api/v1/sync", SyncApiHandler),

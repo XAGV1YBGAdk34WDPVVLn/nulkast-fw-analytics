@@ -65,6 +65,37 @@ def pull_from_firewall() -> dict:
             if len(rows) < 10000:
                 break
         pulled[tbl] = count_tbl
+
+    # Pull enriched device inventory snapshot (alias, category, vendor, Wi-Fi band/signal)
+    try:
+        dev_url = f"{API_URL}/api/v1/export?table=devices"
+        with urllib.request.urlopen(dev_url, timeout=15) as r:
+            dev_data = json.loads(r.read().decode("utf-8"))
+        dev_rows = dev_data.get("rows", [])
+        if dev_rows:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            snap_file = DATA_DIR / "devices_snapshot.json"
+            tmp_snap = snap_file.with_suffix(".tmp")
+            tmp_snap.write_text(json.dumps(dev_data, indent=2), encoding="utf-8")
+            os.replace(tmp_snap, snap_file)
+            ndjson_file = DATA_DIR / "devices_snapshot.jsonl"
+            with ndjson_file.open("w", encoding="utf-8") as f:
+                for row in dev_rows:
+                    f.write(json.dumps(row, separators=(",", ":")) + "\n")
+            PARQUET_DIR.mkdir(parents=True, exist_ok=True)
+            out_pq = PARQUET_DIR / "devices.parquet"
+            tmp_pq = PARQUET_DIR / "devices.parquet.tmp"
+            con = duckdb.connect()
+            con.execute(
+                f"COPY (SELECT * FROM read_json_auto('{ndjson_file}', format='newline_delimited')) "
+                f"TO '{tmp_pq}' (FORMAT PARQUET, COMPRESSION ZSTD)"
+            )
+            con.close()
+            os.replace(tmp_pq, out_pq)
+        pulled["devices"] = len(dev_rows)
+    except Exception:
+        pulled["devices"] = 0
+
     return pulled
 
 
