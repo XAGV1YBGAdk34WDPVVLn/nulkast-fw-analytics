@@ -66,3 +66,9 @@ th.sort-desc::after { content: " ▼"; color: var(--accent); }
 :root[data-theme="contrast"] .theme-btn[aria-pressed="true"] { background: #ff0; color: #000; }
 .heatmap { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; padding: 14px; }
 .hm-cell { border-radius: 4px; padding: 8px 2px; text-align: center; font-size: 11px; border: var(--bw) solid var(--border); }
+.overnight-scroll { max-height: 440px; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.night-group { border: var(--bw) solid var(--border); border-radius: var(--rad); background: var(--panel-alt); overflow: hidden; flex-shrink: 0; }
+.night-group.is-latest { border-color: var(--accent); }
+.night-group-head { padding: 8px 12px; border-bottom: var(--bw) solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--panel); font-weight: 700; font-size: 13px; }
+.night-devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; padding: 10px 12px; }
+.night-dev-card { background: var(--panel); border: var(--bw) solid var(--border); border-radius: var(--rad); padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }

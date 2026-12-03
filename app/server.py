@@ -9,6 +9,7 @@ import tornado.web
 from app.analytics import run_beacons_and_dga, run_devices_analytics, run_overview, run_talkers
 from app.enrich import enrich_missing_ips
 from app.investigate import investigate_ip, run_deep_audit
+from app.pinned_db import backfill_overnight_checks, get_overnight_history, init_db, run_overnight_check
 from app.sync import compact_raw_to_parquet, pull_from_firewall
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -94,6 +95,42 @@ class InvestigateIpApiHandler(JsonHandler):
         self.write_json(data)
 
 
+class PinnedOvernightApiHandler(JsonHandler):
+    async def get(self):
+        limit = int(self.get_argument("limit", "60"))
+        limit = max(1, min(limit, 500))
+        data = await asyncio.to_thread(get_overnight_history, limit)
+        self.write_json(data)
+
+
+class PinnedOvernightCheckApiHandler(JsonHandler):
+    async def post(self):
+        try:
+            body = json.loads(self.request.body.decode("utf-8")) if self.request.body else {}
+        except Exception:
+            body = {}
+        night_date = (body.get("night_date") or "").strip() or None
+        tz = int(body.get("tz", -5))
+        sync_first = bool(body.get("sync_first", False))
+        backfill = bool(body.get("backfill", False))
+        sync_info = None
+        if sync_first:
+            try:
+                pulled = await asyncio.to_thread(pull_from_firewall)
+                compacted = await asyncio.to_thread(compact_raw_to_parquet)
+                sync_info = {"pulled": pulled, "compacted": compacted}
+            except Exception as e:
+                sync_info = {"skipped": str(e)}
+        try:
+            if backfill:
+                data = await asyncio.to_thread(backfill_overnight_checks, tz)
+            else:
+                data = await asyncio.to_thread(run_overnight_check, night_date, tz)
+            self.write_json({"ok": True, "sync": sync_info, **data})
+        except Exception as e:
+            self.write_json({"error": str(e)}, status=500)
+
+
 class PageHandler(tornado.web.RequestHandler):
     def initialize(self, filename: str):
         self.filename = filename
@@ -119,6 +156,8 @@ def make_app() -> tornado.web.Application:
             (r"/api/v1/devices", DevicesApiHandler),
             (r"/api/v1/investigate", InvestigateApiHandler),
             (r"/api/v1/investigate/ip", InvestigateIpApiHandler),
+            (r"/api/v1/pinned/overnight", PinnedOvernightApiHandler),
+            (r"/api/v1/pinned/overnight/check", PinnedOvernightCheckApiHandler),
             (r"/api/v1/sync", SyncApiHandler),
             (r"/api/v1/enrich", EnrichApiHandler),
             (r"/static/(.*)", tornado.web.StaticFileHandler, {"path": str(WEB_DIR / "static")}),
@@ -127,6 +166,7 @@ def make_app() -> tornado.web.Application:
 
 
 def main():
+    init_db()
     app = make_app()
     app.listen(PORT, address="0.0.0.0")
     print(f"NulKast-FW Analytics listening on http://0.0.0.0:{PORT}", flush=True)
@@ -138,6 +178,7 @@ def main():
                 pulled = await asyncio.to_thread(pull_from_firewall)
                 await asyncio.to_thread(compact_raw_to_parquet)
                 await asyncio.to_thread(enrich_missing_ips, 100)
+                await asyncio.to_thread(run_overnight_check)
                 print(f"[auto-sync] pulled={pulled}", flush=True)
             except Exception as e:
                 print(f"[auto-sync] skipped: {e}", flush=True)

@@ -21,6 +21,21 @@
     </section>
 
     <section class="panel">
+      <div class="panel-head" style="flex-wrap:wrap;gap:10px;">
+        <div>
+          <h2>Pinned Devices — Overnight Stop-Time Check (Alien &amp; iPad)</h2>
+          <div id="overnight-meta" class="muted" style="margin-top:2px;">Saved in SQLite (analytics.db). Checks active usage window (6:00 PM – 6:00 AM local), filtering out idle sleep heartbeats.</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="date" id="overnight-date" style="background:var(--bg);color:var(--text);border:var(--bw) solid var(--border);border-radius:var(--rad);padding:4px 8px;font-size:12px;" title="Evening date (checks 6 PM this day to 6 AM next morning)" />
+          <button type="button" id="btn-backfill-overnight" class="btn">Backfill All Nights</button>
+          <button type="button" id="btn-check-overnight" class="btn btn-ok">Check Last Night</button>
+        </div>
+      </div>
+      <div id="overnight-groups" class="overnight-scroll"></div>
+    </section>
+
+    <section class="panel">
       <div class="panel-head">
         <div>
           <h2>24-Hour Activity Heatmap (Your Local Time)</h2>
